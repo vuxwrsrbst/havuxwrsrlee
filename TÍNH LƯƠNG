@@ -1,0 +1,2251 @@
+}
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>buildMONEY4ABEL - Hệ Thống Tính Lương & Phụ Cấp</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Print Styles for Payslip */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #payslipPrintArea, #payslipPrintArea * {
+                visibility: visible;
+            }
+            #payslipPrintArea {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                padding: 0;
+                margin: 0;
+                box-shadow: none !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2"></div>
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-blue-800 via-blue-700 to-indigo-800 text-white shadow-lg sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="bg-white/15 p-2.5 rounded-xl backdrop-blur-sm border border-white/20">
+                        <i data-lucide="calculator" class="w-7 h-7 text-amber-300"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">buildMONEY4ABEL</h1>
+                            <span class="bg-amber-400 text-blue-950 text-xs font-bold px-2.5 py-0.5 rounded-full uppercase">Tính Lương & Phụ Cấp</span>
+                        </div>
+                        <p class="text-blue-100 text-xs sm:text-sm mt-0.5">buildMONEY4ABEL • Hệ thống Tính Lương Cứng & Phụ Cấp Giao Hàng / Lắp Đặt</p>
+                    </div>
+                </div>
+
+                <!-- Month Selector & Quick Actions -->
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <div class="flex items-center bg-blue-900/60 border border-blue-500/40 rounded-xl px-3 py-1.5">
+                        <i data-lucide="calendar" class="w-4 h-4 text-blue-200 mr-2"></i>
+                        <label for="payrollMonth" class="text-xs text-blue-200 mr-2 font-medium">Kỳ lương:</label>
+                        <input type="month" id="payrollMonth" class="bg-transparent text-white text-sm font-semibold focus:outline-none cursor-pointer">
+                    </div>
+
+                    <button onclick="exportToCSV()" class="flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold px-3.5 py-2 rounded-xl shadow transition cursor-pointer">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                        <span>Xuất CSV</span>
+                    </button>
+
+                    <button onclick="exportBackupJSON()" title="Sao lưu toàn bộ dữ liệu ra file JSON" class="flex items-center gap-1.5 bg-sky-500 hover:bg-sky-600 text-white text-sm font-medium px-3 py-2 rounded-xl shadow transition cursor-pointer">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Sao lưu JSON</span>
+                    </button>
+
+                    <button onclick="triggerRestoreJSON()" title="Khôi phục dữ liệu từ file JSON" class="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white text-sm font-medium px-3 py-2 rounded-xl border border-white/20 transition cursor-pointer">
+                        <i data-lucide="upload" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Khôi phục</span>
+                    </button>
+                    <input type="file" id="restoreJsonInput" accept=".json,application/json" onchange="handleRestoreJSON(event)" class="hidden">
+
+                    <button onclick="openResetConfirmModal()" title="Khôi phục dữ liệu mẫu ban đầu" class="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white text-sm font-medium px-3 py-2 rounded-xl border border-white/20 transition cursor-pointer">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Dữ liệu mẫu</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- KPI Summary Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <!-- Total Payroll -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex items-start justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Tổng Lương Thực Lĩnh</p>
+                    <h3 id="kpiTotalNet" class="text-2xl font-extrabold text-blue-700 mt-1.5">0 ₫</h3>
+                    <p class="text-xs text-slate-400 mt-1">Công chuẩn mặc định 30 ngày</p>
+                </div>
+                <div class="bg-blue-50 text-blue-600 p-3 rounded-xl">
+                    <i data-lucide="wallet" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <!-- Base Salary Total -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex items-start justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Tổng Lương Theo Công Thực Tế</p>
+                    <h3 id="kpiTotalBase" class="text-2xl font-extrabold text-slate-800 mt-1.5">0 ₫</h3>
+                    <p class="text-xs text-slate-400 mt-1">Lương cứng ÷ 30 × Công thực tế</p>
+                </div>
+                <div class="bg-indigo-50 text-indigo-600 p-3 rounded-xl">
+                    <i data-lucide="banknote" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <!-- Delivery Allowance Total -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex items-start justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Tổng Phụ Cấp Giao / Lắp</p>
+                    <h3 id="kpiTotalAllowance" class="text-2xl font-extrabold text-emerald-600 mt-1.5">0 ₫</h3>
+                    <p id="kpiTotalTrips" class="text-xs text-slate-400 mt-1">0 cuốc giao hàng trong kỳ</p>
+                </div>
+                <div class="bg-emerald-50 text-emerald-600 p-3 rounded-xl">
+                    <i data-lucide="truck" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <!-- Deduction / Advance Total -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex items-start justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Tổng Tạm Ứng / Khấu Trừ</p>
+                    <h3 id="kpiTotalDeduction" class="text-2xl font-extrabold text-rose-600 mt-1.5">0 ₫</h3>
+                    <p id="kpiEmpCount" class="text-xs text-slate-400 mt-1">0 Nhân viên trong kỳ</p>
+                </div>
+                <div class="bg-rose-50 text-rose-600 p-3 rounded-xl">
+                    <i data-lucide="minus-circle" class="w-6 h-6"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="bg-white rounded-2xl p-1.5 shadow-sm border border-slate-200/80 mb-6 flex flex-wrap gap-1.5">
+            <button onclick="switchTab('payroll')" id="tabBtn-payroll" class="tab-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer bg-blue-600 text-white shadow-sm">
+                <i data-lucide="table-2" class="w-4 h-4"></i>
+                <span>1. Bảng Tính Lương Tháng</span>
+            </button>
+            <button onclick="switchTab('delivery')" id="tabBtn-delivery" class="tab-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer text-slate-600 hover:bg-slate-100">
+                <i data-lucide="package-plus" class="w-4 h-4"></i>
+                <span>2. Chấm Công Chuyến Giao Hàng</span>
+                <span id="badgeLogCount" class="bg-emerald-100 text-emerald-700 text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+            </button>
+            <button onclick="switchTab('employees')" id="tabBtn-employees" class="tab-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer text-slate-600 hover:bg-slate-100">
+                <i data-lucide="users" class="w-4 h-4"></i>
+                <span>3. Danh Sách Nhân Viên</span>
+                <span id="badgeEmpCount" class="bg-blue-100 text-blue-700 text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+            </button>
+            <button onclick="switchTab('rates')" id="tabBtn-rates" class="tab-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer text-slate-600 hover:bg-slate-100">
+                <i data-lucide="list-checks" class="w-4 h-4"></i>
+                <span>4. Bảng Đơn Giá Phụ Cấp (31 Nhóm)</span>
+            </button>
+        </div>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 1: BẢNG TÍNH LƯƠNG THÁNG                                          -->
+        <!-- ===================================================================== -->
+        <section id="tab-payroll" class="tab-content">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                <!-- Toolbar -->
+                <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center md:justify-between gap-3 bg-slate-50/60">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800">Bảng Tổng Hợp Lương Nhân Viên (Công Chuẩn 30 Ngày)</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Công thức: <span class="font-medium text-slate-700">Lương theo công = (Lương cứng ÷ Công chuẩn) × Công thực tế • Thực lĩnh = Lương theo công + Phụ cấp giao hàng + Thưởng/OT - Tạm ứng/Khấu trừ</span></p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="payrollScopeFilter" onchange="renderPayrollTable()" class="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="MONTH">Theo tháng đang chọn</option>
+                            <option value="ALL_TIME">Xem toàn bộ (tất cả các kỳ)</option>
+                        </select>
+                        <button onclick="resetAllStandardDaysTo30()" class="inline-flex items-center justify-center gap-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-bold px-3 py-2 rounded-xl shadow-xs transition cursor-pointer">
+                            <i data-lucide="calendar-check" class="w-4 h-4"></i>
+                            <span>Đặt công chuẩn 30 ngày cho tất cả</span>
+                        </button>
+                        <button onclick="openEmployeeModal()" class="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-2 rounded-xl shadow-sm transition cursor-pointer">
+                            <i data-lucide="user-plus" class="w-4 h-4"></i>
+                            <span>Thêm Nhân Viên</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Table -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100/80 text-slate-600 text-xs font-bold uppercase tracking-wider border-b border-slate-200">
+                                <th class="py-3.5 px-4">Mã & Nhân Viên</th>
+                                <th class="py-3.5 px-3 text-right">Lương Cứng</th>
+                                <th class="py-3.5 px-3 text-center">Công Chuẩn</th>
+                                <th class="py-3.5 px-3 text-center">Công Thực Tế</th>
+                                <th class="py-3.5 px-3 text-right">Lương Theo Công</th>
+                                <th class="py-3.5 px-3 text-right text-emerald-700">Phụ Cấp Giao Hàng</th>
+                                <th class="py-3.5 px-3 text-right">Thưởng / OT (+)</th>
+                                <th class="py-3.5 px-3 text-right text-rose-600">Tạm Ứng / Trừ (-)</th>
+                                <th class="py-3.5 px-4 text-right bg-blue-50/70 text-blue-800">Thực Lĩnh</th>
+                                <th class="py-3.5 px-4 text-center">Thao Tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="payrollTableBody" class="divide-y divide-slate-200 text-sm">
+                            <!-- Rows rendered via JS -->
+                        </tbody>
+                        <tfoot id="payrollTableFoot" class="bg-slate-50 font-bold text-slate-800 border-t-2 border-slate-300 text-sm">
+                            <!-- Summary row rendered via JS -->
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 2: CHẤM CÔNG CHUYẾN ĐI HÀNG NGÀY & PHỤ CẤP GIAO HÀNG            -->
+        <!-- ===================================================================== -->
+        <section id="tab-delivery" class="tab-content hidden">
+            <!-- Daily Summary Strip -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+                <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-500 uppercase">Tổng Chuyến (Bộ Lọc Hiện Tại)</p>
+                        <h4 id="dailyStatTrips" class="text-xl font-extrabold text-slate-800 mt-1">0 chuyến</h4>
+                    </div>
+                    <div class="bg-blue-50 text-blue-600 p-2.5 rounded-xl">
+                        <i data-lucide="route" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-500 uppercase">Tổng Sản Phẩm / Ca Giao Lắp</p>
+                        <h4 id="dailyStatQty" class="text-xl font-extrabold text-indigo-700 mt-1">0 SP</h4>
+                    </div>
+                    <div class="bg-indigo-50 text-indigo-600 p-2.5 rounded-xl">
+                        <i data-lucide="boxes" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-500 uppercase">Tổng Phụ Cấp Chuyến Đi</p>
+                        <h4 id="dailyStatAmount" class="text-xl font-extrabold text-emerald-600 mt-1">0 ₫</h4>
+                    </div>
+                    <div class="bg-emerald-50 text-emerald-600 p-2.5 rounded-xl">
+                        <i data-lucide="coins" class="w-5 h-5"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Form chấm công chuyến đi hàng ngày (5 cols) -->
+                <div class="lg:col-span-5">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sticky top-24">
+                        <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+                            <div class="flex items-center gap-2.5">
+                                <div class="bg-emerald-100 text-emerald-700 p-2 rounded-xl">
+                                    <i id="deliveryFormIcon" data-lucide="truck" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <h2 id="deliveryFormTitle" class="text-base font-bold text-slate-800">Chấm Công Chuyến Đi Hàng Ngày</h2>
+                                    <p class="text-xs text-slate-500">Tự động lấy giá chuẩn 31 nhóm phụ cấp</p>
+                                </div>
+                            </div>
+                            <button type="button" id="cancelEditLogBtn" onclick="resetDeliveryForm()" class="hidden text-xs font-semibold text-rose-600 hover:underline cursor-pointer">Hủy sửa</button>
+                        </div>
+
+                        <form id="deliveryForm" onsubmit="handleSaveDeliveryLog(event)" class="space-y-3.5">
+                            <input type="hidden" id="editingLogId">
+
+                            <!-- Ngày giao & Nhân viên giao hàng -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Ngày giao hàng *</label>
+                                    <input type="date" id="logDate" onchange="syncLogDateToFilter()" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nhân viên giao hàng *</label>
+                                    <select id="logEmpId" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                                        <!-- Populated via JS -->
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Tìm kiếm nhanh danh mục / sản phẩm -->
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Tìm nhanh danh mục / sản phẩm (31 nhóm)</label>
+                                <div class="relative">
+                                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+                                    <input type="text" id="rateQuickSearch" oninput="filterRateDropdown()" placeholder="Gõ: tủ lạnh, máy giặt, tivi, salon, két sắt, bồn..." class="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                            </div>
+
+                            <!-- Chọn danh mục & nội dung sản phẩm -->
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Danh mục & Nội dung sản phẩm *</label>
+                                <select id="logRateId" onchange="updateFormPreview()" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                                    <!-- Populated via JS -->
+                                </select>
+                            </div>
+
+                            <!-- Loại tuyến: Giao gần / Giao xa -->
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Loại tuyến giao hàng *</label>
+                                <div class="grid grid-cols-2 gap-2.5">
+                                    <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 cursor-pointer hover:border-blue-400 transition">
+                                        <input type="radio" name="logRouteType" id="routeNear" value="NEAR" checked onchange="updateFormPreview()" class="text-blue-600 focus:ring-blue-500">
+                                        <div class="leading-tight">
+                                            <span class="text-xs font-bold text-slate-800 block">Giao gần</span>
+                                            <span id="nearPriceHint" class="text-[11px] text-slate-500">Giá chuẩn</span>
+                                        </div>
+                                    </label>
+                                    <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 cursor-pointer hover:border-blue-400 transition">
+                                        <input type="radio" name="logRouteType" id="routeFar" value="FAR" onchange="updateFormPreview()" class="text-blue-600 focus:ring-blue-500">
+                                        <div class="leading-tight">
+                                            <span class="text-xs font-bold text-slate-800 block">Giao xa</span>
+                                            <span id="farPriceHint" class="text-[11px] text-indigo-600 font-semibold">Theo bảng giá xa</span>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- Số lượng & Đường khó x2 -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Số lượng (SP / Chuyến) *</label>
+                                    <input type="number" id="logQty" value="1" min="1" max="100" oninput="updateFormPreview()" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+
+                                <div class="pt-4 sm:pt-5">
+                                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-amber-300 bg-amber-50/70 cursor-pointer hover:bg-amber-100/70 transition select-none">
+                                        <input type="checkbox" id="logHardRoad" onchange="updateFormPreview()" class="w-4 h-4 text-amber-600 rounded focus:ring-amber-500">
+                                        <div class="leading-tight">
+                                            <span class="text-xs font-bold text-amber-900 block">Đường khó x2</span>
+                                            <span class="text-[11px] text-amber-700">(Có ảnh báo về)</span>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- Ghi chú chuyến đi -->
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Ghi chú chuyến đi (Tên khách / Địa chỉ / Mã đơn / Ảnh báo về)</label>
+                                <input type="text" id="logNote" placeholder="VD: Đơn #DH082 - Khách Ấp 3, đường lầy đã gửi ảnh báo về" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+
+                            <!-- Preview đơn giá & thành tiền trước khi lưu -->
+                            <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200 flex items-center justify-between">
+                                <div>
+                                    <span class="text-xs text-slate-500 block">Đơn giá áp dụng: <strong id="previewUnitPrice" class="text-slate-800">0 ₫</strong></span>
+                                    <div class="flex flex-wrap gap-1 mt-1">
+                                        <span id="previewRouteBadge" class="inline-block text-[11px] font-bold bg-blue-100 text-blue-800 px-2 py-0.5 rounded">Tuyến: Giao gần</span>
+                                        <span id="previewHardBadge" class="hidden inline-block text-[11px] font-bold bg-amber-200 text-amber-900 px-2 py-0.5 rounded">Đường khó x2</span>
+                                    </div>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-xs text-slate-500 block">Thành tiền chuyến này</span>
+                                    <span id="previewTotalPrice" class="text-lg font-extrabold text-emerald-600">0 ₫</span>
+                                </div>
+                            </div>
+
+                            <button type="submit" id="submitLogBtn" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer">
+                                <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                                <span>Lưu Chuyến Đi & Đồng Bộ Lương</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Nhật ký chuyến đi / chấm công theo ngày (7 cols) -->
+                <div class="lg:col-span-7">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                        <div class="p-4 sm:p-5 border-b border-slate-200 space-y-3 bg-slate-50/60">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Nhật Ký Chuyến Giao Hàng / Lắp Đặt</h3>
+                                <button type="button" onclick="resetDeliveryFilters()" class="text-xs font-semibold text-blue-600 hover:underline cursor-pointer">Đặt lại bộ lọc</button>
+                            </div>
+                            <!-- Bộ lọc theo ngày, nhân viên, loại tuyến, từ khóa -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Lọc theo ngày</label>
+                                    <input type="date" id="filterLogDate" onchange="renderDeliveryLogs()" class="w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Lọc theo nhân viên</label>
+                                    <select id="filterLogEmp" onchange="renderDeliveryLogs()" class="w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <option value="ALL">Tất cả nhân viên</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Loại tuyến</label>
+                                    <select id="filterLogRoute" onchange="renderDeliveryLogs()" class="w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <option value="ALL">Tất cả tuyến</option>
+                                        <option value="NEAR">Giao gần</option>
+                                        <option value="FAR">Giao xa</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Tìm từ khóa</label>
+                                    <input type="text" id="filterLogKeyword" oninput="renderDeliveryLogs()" placeholder="Tên khách, sản phẩm, ghi chú..." class="w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-100/80 text-slate-600 text-xs font-bold uppercase border-b border-slate-200">
+                                        <th class="py-3 px-3">Ngày</th>
+                                        <th class="py-3 px-3">Nhân Viên</th>
+                                        <th class="py-3 px-3">Sản Phẩm / Tuyến / Ghi Chú</th>
+                                        <th class="py-3 px-2 text-center">SL</th>
+                                        <th class="py-3 px-3 text-right">Phụ Cấp</th>
+                                        <th class="py-3 px-2 text-center">Sửa/Xóa</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="deliveryLogsBody" class="divide-y divide-slate-200 text-sm">
+                                    <!-- Populated via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 3: QUẢN LÝ DANH SÁCH NHÂN VIÊN                                   -->
+        <!-- ===================================================================== -->
+        <section id="tab-employees" class="tab-content hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Form thêm nhân viên mới (4 cols) -->
+                <div class="lg:col-span-4">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sticky top-24">
+                        <div class="flex items-center gap-2.5 pb-3 mb-4 border-b border-slate-100">
+                            <div class="bg-blue-100 text-blue-700 p-2 rounded-xl">
+                                <i data-lucide="user-plus" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-base font-bold text-slate-800">Thêm Nhân Viên Mới</h2>
+                                <p class="text-xs text-slate-500">Thêm trực tiếp vào hệ thống buildMONEY4ABEL</p>
+                            </div>
+                        </div>
+
+                        <form id="quickEmployeeForm" onsubmit="handleQuickAddEmployee(event)" class="space-y-3.5">
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Mã NV (tự gợi ý)</label>
+                                    <input type="text" id="qEmpCode" placeholder="NV004" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Công chuẩn / tháng</label>
+                                    <input type="number" id="qEmpStdDays" required min="1" max="31" step="0.5" value="30" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-center font-bold focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Họ và tên nhân viên *</label>
+                                <input type="text" id="qEmpName" required placeholder="VD: Phạm Văn Đức" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Chức vụ / Tổ đội</label>
+                                <input type="text" id="qEmpRole" placeholder="VD: Nhân viên giao hàng, Kỹ thuật lắp đặt" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Lương cứng theo tháng (VNĐ) *</label>
+                                <input type="number" id="qEmpBaseSalary" required min="0" step="50000" value="7000000" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Số điện thoại / Ghi chú</label>
+                                <input type="text" id="qEmpPhone" placeholder="VD: 0912 345 678 - Có bằng lái xe tải nhỏ" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+
+                            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer">
+                                <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                                <span>Thêm Vào Danh Sách</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Bảng danh sách nhân viên (8 cols) -->
+                <div class="lg:col-span-8">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                        <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-50/60">
+                            <div>
+                                <h2 class="text-base font-bold text-slate-800">Danh Sách Nhân Viên buildMONEY4ABEL</h2>
+                                <p class="text-xs text-slate-500">Chỉnh sửa nhanh lương cứng, công chuẩn (mặc định 30 ngày), chức vụ hoặc xóa nhân viên an toàn</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <div class="relative">
+                                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+                                    <input type="text" id="empSearchInput" oninput="renderEmployeeManagementTable()" placeholder="Tìm mã, tên, chức vụ..." class="rounded-xl border border-slate-300 pl-9 pr-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                                <button onclick="openEmployeeModal()" class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm transition cursor-pointer">
+                                    <i data-lucide="plus" class="w-4 h-4"></i>
+                                    <span>Modal Thêm</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-100/80 text-slate-600 text-xs font-bold uppercase border-b border-slate-200">
+                                        <th class="py-3 px-3">Mã NV</th>
+                                        <th class="py-3 px-3">Họ Tên & Ghi Chú</th>
+                                        <th class="py-3 px-3">Chức Vụ / Tổ Đội</th>
+                                        <th class="py-3 px-3 text-right">Lương Cứng</th>
+                                        <th class="py-3 px-3 text-center">Công Chuẩn</th>
+                                        <th class="py-3 px-3 text-center">Thao Tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="employeeManagementBody" class="divide-y divide-slate-200 text-sm">
+                                    <!-- Populated via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 4: BẢNG ĐƠN GIÁ PHỤ CẤP (31 NHÓM CHUẨN)                           -->
+        <!-- ===================================================================== -->
+        <section id="tab-rates" class="tab-content hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-50/60">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-800">Bảng Đơn Giá Phụ Cấp (31 Nhóm Chuẩn)</h2>
+                        <p class="text-xs text-slate-500">Hỗ trợ riêng biệt Giá Giao Gần & Giá Giao Xa • Tích chọn <strong>Đường khó x2 (có ảnh báo về)</strong> khi chấm công để nhân đôi đơn giá</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="relative">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+                            <input type="text" id="tableRateSearch" oninput="renderRateCatalogTable()" placeholder="Tìm trong 31 nhóm phụ cấp..." class="rounded-xl border border-slate-300 pl-9 pr-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <button onclick="confirmRestoreDefaultRates()" class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3 py-2 rounded-xl transition cursor-pointer">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                            <span>Khôi phục 31 nhóm gốc</span>
+                        </button>
+                        <button onclick="openRateModal()" class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm transition cursor-pointer">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>Thêm Đơn Giá</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100/80 text-slate-600 text-xs font-bold uppercase border-b border-slate-200">
+                                <th class="py-3 px-4 w-16 text-center">Nhóm</th>
+                                <th class="py-3 px-4">Tên Sản Phẩm / Dịch Vụ</th>
+                                <th class="py-3 px-4">Phân Loại / Nội Dung</th>
+                                <th class="py-3 px-4 text-right text-emerald-700">Giá Giao Gần</th>
+                                <th class="py-3 px-4 text-right text-indigo-700">Giá Giao Xa</th>
+                                <th class="py-3 px-4 text-right text-amber-700">Đường Khó (x2)</th>
+                                <th class="py-3 px-4 text-center">Ghi Chú</th>
+                                <th class="py-3 px-4 text-center">Sửa / Xóa</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rateCatalogBody" class="divide-y divide-slate-200 text-sm">
+                            <!-- Populated via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: THÊM / SỬA NHÂN VIÊN                                         -->
+    <!-- ===================================================================== -->
+    <div id="employeeModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <h3 id="empModalTitle" class="font-bold text-slate-800 text-base">Thêm Nhân Viên Mới</h3>
+                <button onclick="closeModal('employeeModal')" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="employeeForm" onsubmit="handleSaveEmployee(event)" class="p-5 space-y-4">
+                <input type="hidden" id="empId">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Mã Nhân Viên *</label>
+                        <input type="text" id="empCode" required placeholder="VD: NV004" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Họ và Tên *</label>
+                        <input type="text" id="empName" required placeholder="VD: Nguyễn Văn An" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Vai trò / Tổ đội</label>
+                        <input type="text" id="empRole" placeholder="VD: Nhân viên giao hàng" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">SĐT / Ghi chú</label>
+                        <input type="text" id="empPhone" placeholder="09xx... / Ghi chú" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-3 gap-3">
+                    <div class="col-span-3 sm:col-span-1">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Lương cứng (VNĐ) *</label>
+                        <input type="number" id="empBaseSalary" required min="0" step="50000" placeholder="7000000" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Công chuẩn *</label>
+                        <input type="number" id="empStdDays" required min="1" max="31" step="0.5" value="30" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-center font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Công thực tế *</label>
+                        <input type="number" id="empActualDays" required min="0" max="31" step="0.5" value="30" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-center font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('employeeModal')" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">Hủy</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm cursor-pointer">Lưu Thông Tin</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: THÊM / SỬA ĐƠN GIÁ PHỤ CẤP (GIÁ GẦN & GIÁ XA)               -->
+    <!-- ===================================================================== -->
+    <div id="rateModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <h3 id="rateModalTitle" class="font-bold text-slate-800 text-base">Thêm / Sửa Đơn Giá Phụ Cấp</h3>
+                <button onclick="closeModal('rateModal')" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="rateForm" onsubmit="handleSaveRate(event)" class="p-5 space-y-4">
+                <input type="hidden" id="rateId">
+                <div class="grid grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Số nhóm (1-99)</label>
+                        <input type="number" id="rateGroupNo" required min="1" max="99" value="32" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-center font-bold focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div class="col-span-2">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tên Sản Phẩm / Dịch Vụ *</label>
+                        <input type="text" id="rateCategory" required placeholder="VD: Máy lạnh / Điều hòa" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Phân loại / Nội dung *</label>
+                    <input type="text" id="rateVariant" required placeholder="VD: Lắp đặt hoàn chỉnh (1HP - 2HP)" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-emerald-700 mb-1">Giá giao gần (VNĐ) *</label>
+                        <input type="number" id="rateNearPrice" required min="0" step="5000" placeholder="50000" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-emerald-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-indigo-700 mb-1">Giá giao xa (VNĐ) *</label>
+                        <input type="number" id="rateFarPrice" required min="0" step="5000" placeholder="80000" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-indigo-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Ghi chú chính sách</label>
+                    <input type="text" id="rateNote" placeholder="VD: Đường khó x2 (có ảnh báo về)" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('rateModal')" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">Hủy</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm cursor-pointer">Lưu Đơn Giá</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: PHIẾU LƯƠNG CHI TIẾT (IN / XUẤT PDF / CSV NV)               -->
+    <!-- ===================================================================== -->
+    <div id="payslipModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden my-auto">
+            <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50 no-print">
+                <span class="font-bold text-slate-700 text-sm">Phiếu Lương Chi Tiết Nhân Viên</span>
+                <div class="flex items-center gap-2">
+                    <button onclick="exportSingleEmployeeCSV()" class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-xl shadow-sm transition cursor-pointer">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                        <span>Xuất CSV NV</span>
+                    </button>
+                    <button onclick="window.print()" class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm transition cursor-pointer">
+                        <i data-lucide="printer" class="w-4 h-4"></i>
+                        <span>In / Lưu PDF</span>
+                    </button>
+                    <button onclick="closeModal('payslipModal')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div id="payslipPrintArea" class="p-6 sm:p-8 bg-white text-slate-800 space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 border-b-2 border-slate-800 pb-4">
+                    <div>
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-blue-700">buildMONEY4ABEL</div>
+                        <h3 class="text-xl font-extrabold text-slate-900 mt-0.5">PHIẾU LƯƠNG & PHỤ CẤP GIAO / LẮP</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Hệ thống Quản lý Lương & Phụ cấp Chuyến đi</p>
+                    </div>
+                    <div class="sm:text-right text-xs">
+                        <div>Kỳ lương: <strong id="psMonth" class="text-slate-900"></strong></div>
+                        <div class="text-slate-500 mt-0.5">Ngày lập: <span id="psCreatedDate"></span></div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs">
+                    <div>
+                        <span class="text-slate-500 block">Nhân viên:</span>
+                        <strong id="psEmpName" class="text-sm text-slate-900"></strong>
+                        <div id="psEmpRole" class="text-slate-600 mt-0.5"></div>
+                    </div>
+                    <div class="sm:text-right">
+                        <span class="text-slate-500 block">Chấm công ngày làm việc:</span>
+                        <strong id="psDays" class="text-sm text-blue-700"></strong>
+                    </div>
+                </div>
+
+                <div class="space-y-2 text-sm border border-slate-200 rounded-xl p-4">
+                    <div class="flex items-center justify-between py-1 border-b border-slate-100">
+                        <div>
+                            <div class="font-semibold text-slate-800">1. Lương cứng theo ngày công</div>
+                            <div id="psBaseFormula" class="text-xs text-slate-500"></div>
+                        </div>
+                        <div id="psBaseAmount" class="font-bold text-slate-900"></div>
+                    </div>
+
+                    <div class="flex items-center justify-between py-1 border-b border-slate-100">
+                        <div>
+                            <div class="font-semibold text-emerald-700">2. Phụ cấp giao hàng & lắp đặt</div>
+                            <div id="psAllowanceCount" class="text-xs text-slate-500"></div>
+                        </div>
+                        <div id="psAllowanceAmount" class="font-bold text-emerald-700"></div>
+                    </div>
+
+                    <div class="flex items-center justify-between py-1 border-b border-slate-100">
+                        <div class="font-semibold text-slate-800">3. Thưởng / Tăng ca (OT)</div>
+                        <div id="psBonusAmount" class="font-semibold text-blue-700"></div>
+                    </div>
+
+                    <div class="flex items-center justify-between py-1 border-b border-slate-200">
+                        <div class="font-semibold text-rose-600">4. Tạm ứng / Khấu trừ</div>
+                        <div id="psDeductionAmount" class="font-semibold text-rose-600"></div>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-2">
+                        <span class="text-base font-extrabold text-slate-900 uppercase">Thực Lĩnh</span>
+                        <span id="psNetTotal" class="text-xl font-extrabold text-blue-700"></span>
+                    </div>
+                </div>
+
+                <div>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">Chi Tiết Chuyến Giao Hàng / Lắp Đặt Trong Kỳ</h4>
+                    <div id="psDeliveryDetails"></div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-6 pt-4 text-center text-xs text-slate-600">
+                    <div>
+                        <div class="font-bold text-slate-800">Người Lập / Quản Lý</div>
+                        <div class="italic text-slate-400 mt-1">(Ký và ghi rõ họ tên)</div>
+                        <div class="h-14"></div>
+                    </div>
+                    <div>
+                        <div class="font-bold text-slate-800">Nhân Viên Xác Nhận</div>
+                        <div class="italic text-slate-400 mt-1">(Ký và ghi rõ họ tên)</div>
+                        <div class="h-14"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 4: XÁC NHẬN AN TOÀN (XÓA NHÂN VIÊN / KHÔI PHỤC DỮ LIỆU)         -->
+    <!-- ===================================================================== -->
+    <div id="confirmModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 p-5">
+            <div class="flex items-center gap-3 text-amber-600 mb-3">
+                <div class="bg-amber-100 p-2 rounded-xl">
+                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                </div>
+                <h3 id="confirmTitle" class="font-bold text-slate-800 text-base">Xác nhận thao tác</h3>
+            </div>
+            <p id="confirmMessage" class="text-sm text-slate-600 mb-3 leading-relaxed"></p>
+            <div id="confirmExtraBox" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4 text-xs text-amber-900">
+                <label class="flex items-start gap-2 cursor-pointer select-none">
+                    <input type="checkbox" id="confirmCascadeLogs" class="mt-0.5 rounded text-rose-600 focus:ring-rose-500">
+                    <span>Xóa luôn toàn bộ lịch sử chuyến đi giao hàng đã chấm công của nhân viên này (nếu không tích, lịch sử chuyến đi sẽ được giữ lại với tên nhân viên lưu trữ).</span>
+                </label>
+            </div>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeModal('confirmModal')" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">Hủy bỏ</button>
+                <button id="confirmActionBtn" class="px-4 py-2 rounded-xl text-sm font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-sm cursor-pointer">Đồng ý</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT APPLICATION LOGIC                                          -->
+    <!-- ===================================================================== -->
+    <script>
+        const DEFAULT_STD_DAYS = 30;
+        let currentPayslipEmpId = null;
+
+        // 1. DANH MỤC ĐƠN GIÁ PHỤ CẤP CHUẨN (31 NHÓM PHỤ CẤP)
+        const DEFAULT_RATES = [
+            { id: 'r1_1', groupNo: 1, category: 'TỦ LẠNH', variant: 'ĐẾN 250 LÍT', nearPrice: 25000, farPrice: 50000, note: 'Đường khó x2 (có ảnh báo về)' },
+            { id: 'r1_2', groupNo: 1, category: 'TỦ LẠNH', variant: 'ĐẾN 300 LÍT', nearPrice: 30000, farPrice: 60000, note: 'Đường khó x2 (có ảnh báo về)' },
+            { id: 'r1_3', groupNo: 1, category: 'TỦ LẠNH', variant: 'SIZE BY SIZE HƠN 300 LÍT TRỞ LÊN', nearPrice: 50000, farPrice: 100000, note: 'Đường khó x2 (có ảnh báo về)' },
+            { id: 'r1_4', groupNo: 1, category: 'TỦ LẠNH', variant: 'ĐƯỜNG KHÓ X2 (CÓ ẢNH BÁO VỀ)', nearPrice: 0, farPrice: 0, note: 'Tích chọn Đường khó x2 để tự động nhân đôi x2' },
+            { id: 'r2_1', groupNo: 2, category: 'MÁY GIẶT', variant: 'GIAO + LẮP', nearPrice: 50000, farPrice: 80000, note: 'Đường khó x2 (có ảnh báo về)' },
+            { id: 'r2_2', groupNo: 2, category: 'MÁY GIẶT', variant: 'GIAO KHÔNG LẮP', nearPrice: 20000, farPrice: 40000, note: 'Đường khó x2 (có ảnh báo về)' },
+            { id: 'r3_1', groupNo: 3, category: 'TIVI', variant: '32 -> 55 CÓ PASS', nearPrice: 50000, farPrice: 80000, note: 'Đường khó x2 (có ảnh báo về)' },
+            { id: 'r3_2', groupNo: 3, category: 'TIVI', variant: '65 -> 100 CÓ PASS', nearPrice: 100000, farPrice: 150000, note: 'Đường khó x2 (có ảnh báo về)' },
+            { id: 'r3_3', groupNo: 3, category: 'TIVI', variant: 'CÀI ĐẶT TIVI + BOX + REMOT', nearPrice: 20000, farPrice: 35000, note: 'Đường khó x2 (có ảnh báo về)' },
+            { id: 'r3_4', groupNo: 3, category: 'TIVI', variant: 'GIAO CÀI KHÔNG LẮP PASS / 1 CA', nearPrice: 20000, farPrice: 40000, note: 'Tính theo 1 ca • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r4_1', groupNo: 4, category: 'MÁY LỌC', variant: 'MÁY LỌC NƯỚC - GIAO & LẮP', nearPrice: 30000, farPrice: 50000, note: 'Xa 50,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r5_1', groupNo: 5, category: 'MÁY TẮM', variant: 'MÁY TẮM NÓNG LẠNH - GIAO & LẮP', nearPrice: 30000, farPrice: 50000, note: 'Xa 50,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r6_1', groupNo: 6, category: 'MÁY BƠM', variant: 'MÁY BƠM NƯỚC - GIAO & LẮP', nearPrice: 30000, farPrice: 50000, note: 'Xa 50,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r7_1', groupNo: 7, category: 'PASS TIVI', variant: 'LẮP ĐẶT PASS TIVI', nearPrice: 30000, farPrice: 50000, note: 'Xa 50,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r8_1', groupNo: 8, category: 'PAS LOA ÂM THANH', variant: 'LẮP ĐẶT PAS LOA ÂM THANH', nearPrice: 30000, farPrice: 50000, note: 'Xa 50,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r9_1', groupNo: 9, category: 'TRANH CỬU HUYỀN', variant: 'GIAO & LẮP TRANH CỬU HUYỀN', nearPrice: 30000, farPrice: 50000, note: 'Xa 50,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r10_1', groupNo: 10, category: 'ĐI ĐIỆN QUẠT GIÓ', variant: 'THI CÔNG ĐI ĐIỆN QUẠT GIÓ', nearPrice: 30000, farPrice: 50000, note: 'Xa 50,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r11_1', groupNo: 11, category: 'CAMERA', variant: 'LẮP ĐẶT & CÀI ĐẶT CAMERA', nearPrice: 30000, farPrice: 50000, note: 'Xa 50,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r12_1', groupNo: 12, category: 'MÁY CHẠY BỘ', variant: 'GIAO & LẮP MÁY CHẠY BỘ', nearPrice: 30000, farPrice: 50000, note: 'Xa 50,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r13_1', groupNo: 13, category: 'GHẾ MASSAGE', variant: 'GIAO & LẮP GHẾ MASSAGE', nearPrice: 30000, farPrice: 50000, note: 'Xa 50,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r14_1', groupNo: 14, category: 'XE ĐẠP ĐIỆN', variant: 'LẮP VÀ GIAO XE ĐẠP ĐIỆN', nearPrice: 30000, farPrice: 50000, note: 'Xa 50,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r15_1', groupNo: 15, category: 'DÂY ĐIỆN 500M', variant: 'TỶ LỆ MÉT', nearPrice: 30000, farPrice: 50000, note: 'Xa 50,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r16_1', groupNo: 16, category: 'LOA', variant: 'KÉO ĐÔI', nearPrice: 50000, farPrice: 80000, note: 'Gần 50,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r16_2', groupNo: 16, category: 'LOA', variant: 'KÉO ĐƠN', nearPrice: 10000, farPrice: 25000, note: 'Gần 10,000 / Xa 25,000 • Đường khó x2' },
+            { id: 'r17_1', groupNo: 17, category: 'TOA ĐỒ ĐIỆN', variant: 'TUỲ THEO GIÁ TRỊ ĐƠN XA GẦN', nearPrice: 10000, farPrice: 50000, note: 'Gần 10,000 / Xa 50,000 • Đường khó x2' },
+            { id: 'r18_1', groupNo: 18, category: 'TỦ THẦN TÀI', variant: 'GIAO TỦ THẦN TÀI', nearPrice: 10000, farPrice: 10000, note: 'Xa 10,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r19_1', groupNo: 19, category: 'BÀN TRANG ĐIỂM', variant: 'GIAO & LẮP BÀN TRANG ĐIỂM', nearPrice: 15000, farPrice: 20000, note: 'Xa 20,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r20_1', groupNo: 20, category: 'BÀN HỌC SINH', variant: 'GIAO & LẮP BÀN HỌC SINH', nearPrice: 15000, farPrice: 20000, note: 'Xa 20,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r21_1', groupNo: 21, category: 'BÀN LÀM VIỆC', variant: 'GIAO & LẮP BÀN LÀM VIỆC', nearPrice: 15000, farPrice: 20000, note: 'Xa 20,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r22_1', groupNo: 22, category: 'SALON', variant: 'ĐƠN GIẢN', nearPrice: 50000, farPrice: 100000, note: 'Gần 50,000 / Xa 100,000 • Đường khó x2' },
+            { id: 'r22_2', groupNo: 22, category: 'SALON', variant: 'VIP', nearPrice: 150000, farPrice: 200000, note: 'Xa 200,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r23_1', groupNo: 23, category: 'TỦ ÁO', variant: 'ĐƠN GIẢN', nearPrice: 50000, farPrice: 100000, note: 'Gần 50,000 / Xa 100,000 • Đường khó x2' },
+            { id: 'r23_2', groupNo: 23, category: 'TỦ ÁO', variant: 'VIP', nearPrice: 150000, farPrice: 200000, note: 'Xa 200,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r24_1', groupNo: 24, category: 'KỆ TIVI', variant: 'ĐƠN GIẢN', nearPrice: 50000, farPrice: 100000, note: 'Gần 50,000 / Xa 100,000 • Đường khó x2' },
+            { id: 'r24_2', groupNo: 24, category: 'KỆ TIVI', variant: 'VIP', nearPrice: 150000, farPrice: 200000, note: 'Xa 200,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r25_1', groupNo: 25, category: 'GIƯỜNG GỖ', variant: 'ĐƠN GIẢN', nearPrice: 30000, farPrice: 50000, note: 'Xa 50,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r25_2', groupNo: 25, category: 'GIƯỜNG GỖ', variant: 'VIP', nearPrice: 70000, farPrice: 100000, note: 'Xa 100,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r26_1', groupNo: 26, category: 'GIƯỜNG SẮT', variant: 'GIAO & LẮP GIƯỜNG SẮT', nearPrice: 15000, farPrice: 20000, note: 'Xa 20,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r27_1', groupNo: 27, category: 'TỦ NHỰA KÉO', variant: '60-70CM', nearPrice: 15000, farPrice: 20000, note: 'Xa 20,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r27_2', groupNo: 27, category: 'TỦ NHỰA KÉO', variant: '90CM TRỞ LÊN', nearPrice: 20000, farPrice: 30000, note: 'Xa 30,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r28_1', groupNo: 28, category: 'KHUNG VÕNG', variant: 'ĐƠN GIẢN', nearPrice: 15000, farPrice: 20000, note: 'Xa 20,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r28_2', groupNo: 28, category: 'KHUNG VÕNG', variant: 'VIP', nearPrice: 30000, farPrice: 50000, note: 'Xa 50,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r29_1', groupNo: 29, category: 'KÉT SẮT (- HƯỚNG DẪN SỬ DỤNG - HỖ TRỢ KHÁCH HÀNG)', variant: 'KÉT MINI -10CM', nearPrice: 10000, farPrice: 10000, note: 'Xa 10,000 • HDSD & hỗ trợ KH' },
+            { id: 'r29_2', groupNo: 29, category: 'KÉT SẮT (- HƯỚNG DẪN SỬ DỤNG - HỖ TRỢ KHÁCH HÀNG)', variant: 'KÉT 40CM -60CM', nearPrice: 30000, farPrice: 50000, note: 'Xa 50,000 • HDSD & hỗ trợ KH' },
+            { id: 'r29_3', groupNo: 29, category: 'KÉT SẮT (- HƯỚNG DẪN SỬ DỤNG - HỖ TRỢ KHÁCH HÀNG)', variant: 'KÉT 70CM- 80CM', nearPrice: 70000, farPrice: 100000, note: 'Xa 100,000 • HDSD & hỗ trợ KH' },
+            { id: 'r29_4', groupNo: 29, category: 'KÉT SẮT (- HƯỚNG DẪN SỬ DỤNG - HỖ TRỢ KHÁCH HÀNG)', variant: 'KÉT 100CM -120CM', nearPrice: 150000, farPrice: 200000, note: 'Xa 200,000 • HDSD & hỗ trợ KH' },
+            { id: 'r30_1', groupNo: 30, category: 'BỒN', variant: '300 - 700 LÍT', nearPrice: 15000, farPrice: 20000, note: 'Xa 20,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r30_2', groupNo: 30, category: 'BỒN', variant: '1000 LÍT', nearPrice: 20000, farPrice: 30000, note: 'Xa 30,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r30_3', groupNo: 30, category: 'BỒN', variant: '2000 - 30000 LÍT', nearPrice: 30000, farPrice: 50000, note: 'Xa 50,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r30_4', groupNo: 30, category: 'BỒN', variant: '4000 LÍT', nearPrice: 70000, farPrice: 100000, note: 'Xa 100,000 • Đường khó x2 (có ảnh báo về)' },
+            { id: 'r31_1', groupNo: 31, category: 'CÁC CA HỖ TRỢ BẢO HÀNH CHO KHÁCH', variant: 'TUỲ SẢN PHẨM QUẢNG ĐƯỜNG', nearPrice: 20000, farPrice: 50000, note: 'Gần 20,000 / Xa 50,000 • Đường khó x2' },
+            { id: 'r31_2', groupNo: 31, category: 'CÁC CA HỖ TRỢ BẢO HÀNH CHO KHÁCH', variant: 'SẢN PHẨM CÓ GIÁ TRỊ CAO TỪ 20 TRIỆU TRỞ LÊN *CUỐC HOÀN THÀNH*', nearPrice: 70000, farPrice: 100000, note: 'Xa 100,000 *CUỐC HOÀN THÀNH*' }
+        ];
+
+        // 2. DỮ LIỆU NHÂN VIÊN MẪU BAN ĐẦU (CÔNG CHUẨN MẶC ĐỊNH 30 NGÀY)
+        const DEFAULT_EMPLOYEES = [
+            {
+                id: 'emp_1',
+                code: 'NV001',
+                name: 'Trần Minh Tâm',
+                role: 'Tổ trưởng Giao nhận & Lắp đặt',
+                phone: '0918 234 567 • Xe tải 1.25T',
+                baseSalary: 7500000,
+                stdDays: DEFAULT_STD_DAYS,
+                actualDays: 30,
+                bonus: 200000,
+                deduction: 1000000
+            },
+            {
+                id: 'emp_2',
+                code: 'NV002',
+                name: 'Lê Hoàng Nam',
+                role: 'Kỹ thuật lắp đặt & Giao hàng',
+                phone: '0939 876 543 • Chuyên điện máy/Tivi',
+                baseSalary: 7000000,
+                stdDays: DEFAULT_STD_DAYS,
+                actualDays: 29,
+                bonus: 0,
+                deduction: 500000
+            },
+            {
+                id: 'emp_3',
+                code: 'NV003',
+                name: 'Nguyễn Văn Hùng',
+                role: 'Nhân viên giao hàng Nội thất',
+                phone: '0907 112 233 • Kho & Giao đồ gỗ',
+                baseSalary: 6500000,
+                stdDays: DEFAULT_STD_DAYS,
+                actualDays: 30,
+                bonus: 150000,
+                deduction: 0
+            }
+        ];
+
+        // 3. STATE MANAGEMENT & LOCALSTORAGE
+        const STORAGE_KEY = 'buildmoney4abel_payroll_v3';
+        let appState = {
+            month: new Date().toISOString().slice(0, 7),
+            employees: [],
+            rates: [],
+            deliveryLogs: []
+        };
+
+        function normalizeRates(rates) {
+            return (rates || []).map(r => ({
+                ...r,
+                nearPrice: parseFloat(r.nearPrice ?? r.price ?? 0) || 0,
+                farPrice: parseFloat(r.farPrice ?? r.price ?? 0) || 0
+            }));
+        }
+
+        function normalizeEmployees(employees) {
+            return (employees || []).map(emp => ({
+                ...emp,
+                stdDays: parseFloat(emp.stdDays) > 0 ? parseFloat(emp.stdDays) : DEFAULT_STD_DAYS,
+                actualDays: parseFloat(emp.actualDays) || 0,
+                baseSalary: parseFloat(emp.baseSalary) || 0,
+                bonus: parseFloat(emp.bonus) || 0,
+                deduction: parseFloat(emp.deduction) || 0
+            }));
+        }
+
+        function loadState() {
+            const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('buildmoney4abel_utkieng2_payroll_v2') || localStorage.getItem('moneytalk_utkieng2_payroll_v2');
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    appState = {
+                        month: parsed.month || new Date().toISOString().slice(0, 7),
+                        employees: Array.isArray(parsed.employees) ? normalizeEmployees(parsed.employees) : normalizeEmployees(DEFAULT_EMPLOYEES),
+                        rates: Array.isArray(parsed.rates) && parsed.rates.length > 0 ? normalizeRates(parsed.rates) : JSON.parse(JSON.stringify(DEFAULT_RATES)),
+                        deliveryLogs: Array.isArray(parsed.deliveryLogs) ? parsed.deliveryLogs : []
+                    };
+                } catch (e) {
+                    initDefaultState(false);
+                }
+            } else {
+                initDefaultState(false);
+            }
+        }
+
+        function initDefaultState(shouldRender = true) {
+            const currentMonth = new Date().toISOString().slice(0, 7);
+            const todayStr = new Date().toISOString().slice(0, 10);
+            appState = {
+                month: currentMonth,
+                employees: normalizeEmployees(JSON.parse(JSON.stringify(DEFAULT_EMPLOYEES))),
+                rates: JSON.parse(JSON.stringify(DEFAULT_RATES)),
+                deliveryLogs: [
+                    {
+                        id: 'log_init_1',
+                        month: currentMonth,
+                        empId: 'emp_1',
+                        empNameSnapshot: 'Trần Minh Tâm',
+                        date: todayStr,
+                        rateId: 'r1_3',
+                        routeType: 'NEAR',
+                        qty: 1,
+                        isHardRoad: true,
+                        unitPrice: 50000,
+                        total: 100000,
+                        note: 'Giao Tủ lạnh Side by side - có ảnh đường đan nhỏ'
+                    },
+                    {
+                        id: 'log_init_2',
+                        month: currentMonth,
+                        empId: 'emp_2',
+                        empNameSnapshot: 'Lê Hoàng Nam',
+                        date: todayStr,
+                        rateId: 'r3_2',
+                        routeType: 'NEAR',
+                        qty: 1,
+                        isHardRoad: false,
+                        unitPrice: 100000,
+                        total: 100000,
+                        note: 'Lắp Tivi 65 -> 100 có Pass'
+                    },
+                    {
+                        id: 'log_init_3',
+                        month: currentMonth,
+                        empId: 'emp_3',
+                        empNameSnapshot: 'Nguyễn Văn Hùng',
+                        date: todayStr,
+                        rateId: 'r22_1',
+                        routeType: 'FAR',
+                        qty: 1,
+                        isHardRoad: false,
+                        unitPrice: 100000,
+                        total: 100000,
+                        note: 'Giao Salon đơn giản tuyến xa'
+                    }
+                ]
+            };
+            saveState(shouldRender);
+            suggestNextEmpCode();
+        }
+
+        function saveState(shouldRender = true) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            if (shouldRender) {
+                renderAll();
+            }
+        }
+
+        // 4. HELPER FUNCTIONS
+        function formatVND(amount) {
+            return new Intl.NumberFormat('vi-VN').format(Math.round(amount || 0)) + ' ₫';
+        }
+
+        function formatNumber(amount) {
+            return new Intl.NumberFormat('vi-VN').format(Math.round(amount || 0));
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const bgClass = type === 'success' ? 'bg-slate-900 text-white border-emerald-500' : 'bg-rose-600 text-white border-rose-300';
+            toast.className = `${bgClass} border-l-4 px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2.5 transition-all duration-300 transform translate-y-0`;
+            toast.innerHTML = `
+                <i data-lucide="${type === 'success' ? 'check-circle' : 'alert-circle'}" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                <span>${message}</span>
+            `;
+            container.appendChild(toast);
+            lucide.createIcons();
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        }
+
+        function openModal(modalId) {
+            document.getElementById(modalId).classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        // 5. TAB NAVIGATION
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('bg-blue-600', 'text-white', 'shadow-sm', 'font-bold');
+                btn.classList.add('text-slate-600', 'hover:bg-slate-100', 'font-semibold');
+            });
+
+            const activeBtn = document.getElementById(`tabBtn-${tabName}`);
+            activeBtn.classList.remove('text-slate-600', 'hover:bg-slate-100', 'font-semibold');
+            activeBtn.classList.add('bg-blue-600', 'text-white', 'shadow-sm', 'font-bold');
+        }
+
+        // 6. CORE CALCULATIONS
+        function getCurrentMonthLogs() {
+            return appState.deliveryLogs.filter(log => log.month === appState.month);
+        }
+
+        function calculateEmployeeSalary(emp, scope = 'MONTH') {
+            const stdDays = parseFloat(emp.stdDays) || DEFAULT_STD_DAYS;
+            const actualDays = parseFloat(emp.actualDays) || 0;
+            const baseSalary = parseFloat(emp.baseSalary) || 0;
+            const bonus = parseFloat(emp.bonus) || 0;
+            const deduction = parseFloat(emp.deduction) || 0;
+
+            const actualBaseSalary = Math.round((baseSalary / stdDays) * actualDays);
+
+            const sourceLogs = scope === 'ALL_TIME' ? appState.deliveryLogs : getCurrentMonthLogs();
+            const empLogs = sourceLogs.filter(l => l.empId === emp.id);
+            const totalAllowance = empLogs.reduce((sum, item) => sum + (parseFloat(item.total) || 0), 0);
+            const tripCount = empLogs.length;
+            const productQty = empLogs.reduce((sum, item) => sum + (parseInt(item.qty) || 0), 0);
+
+            const netSalary = actualBaseSalary + totalAllowance + bonus - deduction;
+
+            return {
+                actualBaseSalary,
+                totalAllowance,
+                tripCount,
+                productQty,
+                netSalary,
+                logs: empLogs
+            };
+        }
+
+        // 7. RENDER FUNCTIONS
+        function renderAll() {
+            document.getElementById('payrollMonth').value = appState.month;
+            renderKPIs();
+            renderPayrollTable();
+            populateEmployeeSelects();
+            filterRateDropdown();
+            renderDeliveryLogs();
+            renderEmployeeManagementTable();
+            renderRateCatalogTable();
+            lucide.createIcons();
+        }
+
+        function renderKPIs() {
+            let sumNet = 0;
+            let sumBase = 0;
+            let sumAllowance = 0;
+            let sumDeduction = 0;
+            let sumTrips = 0;
+
+            appState.employees.forEach(emp => {
+                const calc = calculateEmployeeSalary(emp, 'MONTH');
+                sumNet += calc.netSalary;
+                sumBase += calc.actualBaseSalary;
+                sumAllowance += calc.totalAllowance;
+                sumDeduction += parseFloat(emp.deduction) || 0;
+                sumTrips += calc.tripCount;
+            });
+
+            document.getElementById('kpiTotalNet').textContent = formatVND(sumNet);
+            document.getElementById('kpiTotalBase').textContent = formatVND(sumBase);
+            document.getElementById('kpiTotalAllowance').textContent = formatVND(sumAllowance);
+            document.getElementById('kpiTotalDeduction').textContent = formatVND(sumDeduction);
+            document.getElementById('kpiTotalTrips').textContent = `${sumTrips} cuốc giao/lắp trong kỳ`;
+            document.getElementById('kpiEmpCount').textContent = `${appState.employees.length} Nhân viên trong kỳ`;
+            document.getElementById('badgeLogCount').textContent = getCurrentMonthLogs().length;
+            document.getElementById('badgeEmpCount').textContent = appState.employees.length;
+        }
+
+        function renderPayrollTable() {
+            const tbody = document.getElementById('payrollTableBody');
+            const tfoot = document.getElementById('payrollTableFoot');
+            const scope = document.getElementById('payrollScopeFilter')?.value || 'MONTH';
+            tbody.innerHTML = '';
+
+            if (appState.employees.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="10" class="py-10 text-center text-slate-400">
+                            Chưa có nhân viên nào. Vào tab <strong>"3. Danh Sách Nhân Viên"</strong> hoặc bấm <strong>"+ Thêm Nhân Viên"</strong> để bắt đầu.
+                        </td>
+                    </tr>
+                `;
+                tfoot.innerHTML = '';
+                return;
+            }
+
+            let totBaseConfig = 0;
+            let totActualBase = 0;
+            let totAllowance = 0;
+            let totBonus = 0;
+            let totDeduction = 0;
+            let totNet = 0;
+
+            appState.employees.forEach(emp => {
+                const calc = calculateEmployeeSalary(emp, scope);
+                totBaseConfig += parseFloat(emp.baseSalary) || 0;
+                totActualBase += calc.actualBaseSalary;
+                totAllowance += calc.totalAllowance;
+                totBonus += parseFloat(emp.bonus) || 0;
+                totDeduction += parseFloat(emp.deduction) || 0;
+                totNet += calc.netSalary;
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-blue-50/30 transition';
+                tr.innerHTML = `
+                    <td class="py-3 px-4">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[11px] font-bold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">${emp.code || 'NV'}</span>
+                            <span class="font-bold text-slate-800">${emp.name}</span>
+                        </div>
+                        <div class="text-xs text-slate-500 mt-0.5">${emp.role || 'Nhân viên'}</div>
+                    </td>
+                    <td class="py-3 px-3 text-right">
+                        <input type="number" step="50000" min="0" value="${emp.baseSalary}"
+                            onchange="updateEmpField('${emp.id}', 'baseSalary', this.value)"
+                            class="w-28 text-right rounded-lg border border-slate-300 py-1 px-2 text-xs font-bold text-slate-700 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </td>
+                    <td class="py-3 px-3 text-center">
+                        <input type="number" step="0.5" min="1" max="31" value="${emp.stdDays}"
+                            onchange="updateEmpField('${emp.id}', 'stdDays', this.value)"
+                            class="w-14 text-center rounded-lg border border-slate-300 py-1 text-xs font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </td>
+                    <td class="py-3 px-3 text-center">
+                        <input type="number" step="0.5" min="0" max="31" value="${emp.actualDays}"
+                            onchange="updateEmpField('${emp.id}', 'actualDays', this.value)"
+                            class="w-14 text-center rounded-lg border border-blue-300 bg-blue-50/40 py-1 text-xs font-bold text-blue-800 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </td>
+                    <td class="py-3 px-3 text-right font-semibold text-slate-800">
+                        ${formatNumber(calc.actualBaseSalary)}
+                    </td>
+                    <td class="py-3 px-3 text-right">
+                        <button onclick="viewEmployeeLogs('${emp.id}')" title="Xem chi tiết các chuyến giao hàng" class="inline-flex flex-col items-end group cursor-pointer">
+                            <span class="font-bold text-emerald-600 group-hover:underline">${formatNumber(calc.totalAllowance)}</span>
+                            <span class="text-[11px] text-slate-400">${calc.tripCount} chuyến (${calc.productQty} SP)</span>
+                        </button>
+                    </td>
+                    <td class="py-3 px-3 text-right">
+                        <input type="number" step="10000" min="0" value="${emp.bonus || 0}"
+                            onchange="updateEmpField('${emp.id}', 'bonus', this.value)"
+                            class="w-24 text-right rounded-lg border border-slate-300 py-1 px-2 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </td>
+                    <td class="py-3 px-3 text-right">
+                        <input type="number" step="10000" min="0" value="${emp.deduction || 0}"
+                            onchange="updateEmpField('${emp.id}', 'deduction', this.value)"
+                            class="w-24 text-right rounded-lg border border-rose-200 bg-rose-50/30 py-1 px-2 text-xs font-medium text-rose-700 focus:ring-2 focus:ring-rose-500 focus:outline-none">
+                    </td>
+                    <td class="py-3 px-4 text-right bg-blue-50/50 font-extrabold text-blue-700 text-base">
+                        ${formatVND(calc.netSalary)}
+                    </td>
+                    <td class="py-3 px-4 text-center">
+                        <div class="flex items-center justify-center gap-1.5">
+                            <button onclick="openPayslipModal('${emp.id}')" title="Mở Phiếu Lương Chi Tiết" class="p-1.5 rounded-lg bg-blue-100 text-blue-700 hover:bg-blue-200 transition cursor-pointer">
+                                <i data-lucide="file-text" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="openEmployeeModal('${emp.id}')" title="Sửa thông tin nhân viên" class="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer">
+                                <i data-lucide="edit-3" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="confirmDeleteEmployee('${emp.id}')" title="Xóa nhân viên" class="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition cursor-pointer">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            tfoot.innerHTML = `
+                <tr>
+                    <td class="py-3.5 px-4 uppercase text-xs tracking-wider">Tổng Cộng (${appState.employees.length} NV)</td>
+                    <td class="py-3.5 px-3 text-right text-slate-600">${formatNumber(totBaseConfig)}</td>
+                    <td colspan="2" class="py-3.5 px-3 text-center text-xs text-slate-400">—</td>
+                    <td class="py-3.5 px-3 text-right">${formatNumber(totActualBase)}</td>
+                    <td class="py-3.5 px-3 text-right text-emerald-700">${formatNumber(totAllowance)}</td>
+                    <td class="py-3.5 px-3 text-right">${formatNumber(totBonus)}</td>
+                    <td class="py-3.5 px-3 text-right text-rose-600">${formatNumber(totDeduction)}</td>
+                    <td class="py-3.5 px-4 text-right bg-blue-100/70 text-blue-800 text-base">${formatVND(totNet)}</td>
+                    <td></td>
+                </tr>
+            `;
+        }
+
+        function updateEmpField(empId, field, value) {
+            const emp = appState.employees.find(e => e.id === empId);
+            if (emp) {
+                const parsedVal = parseFloat(value);
+                if (field === 'stdDays') {
+                    emp[field] = parsedVal > 0 ? parsedVal : DEFAULT_STD_DAYS;
+                } else {
+                    emp[field] = isNaN(parsedVal) ? 0 : parsedVal;
+                }
+                saveState();
+                showToast('Đã tự động cập nhật & lưu bảng lương');
+            }
+        }
+
+        function resetAllStandardDaysTo30() {
+            if (appState.employees.length === 0) {
+                showToast('Chưa có nhân viên để cập nhật công chuẩn', 'error');
+                return;
+            }
+            appState.employees.forEach(emp => {
+                emp.stdDays = DEFAULT_STD_DAYS;
+            });
+            saveState();
+            showToast('Đã đặt lại công chuẩn 30 ngày cho tất cả nhân viên');
+        }
+
+        // 8. EMPLOYEE CRUD & MANAGEMENT
+        function suggestNextEmpCode() {
+            const input = document.getElementById('qEmpCode');
+            if (!input) return;
+            const nums = appState.employees
+                .map(e => parseInt((e.code || '').replace(/\D/g, ''), 10))
+                .filter(n => !isNaN(n));
+            const nextNum = (nums.length > 0 ? Math.max(...nums) : appState.employees.length) + 1;
+            input.value = 'NV' + String(nextNum).padStart(3, '0');
+        }
+
+        function handleQuickAddEmployee(e) {
+            e.preventDefault();
+            const code = (document.getElementById('qEmpCode').value.trim() || '').toUpperCase();
+            const name = document.getElementById('qEmpName').value.trim();
+            const role = document.getElementById('qEmpRole').value.trim() || 'Nhân viên giao hàng';
+            const baseSalary = parseFloat(document.getElementById('qEmpBaseSalary').value) || 0;
+            const stdDays = parseFloat(document.getElementById('qEmpStdDays').value) || DEFAULT_STD_DAYS;
+            const phone = document.getElementById('qEmpPhone').value.trim();
+
+            if (!name) return;
+
+            appState.employees.push({
+                id: 'emp_' + Date.now(),
+                code: code || ('NV' + String(appState.employees.length + 1).padStart(3, '0')),
+                name,
+                role,
+                phone,
+                baseSalary,
+                stdDays,
+                actualDays: stdDays,
+                bonus: 0,
+                deduction: 0
+            });
+
+            document.getElementById('quickEmployeeForm').reset();
+            document.getElementById('qEmpStdDays').value = DEFAULT_STD_DAYS;
+            document.getElementById('qEmpBaseSalary').value = 7000000;
+            suggestNextEmpCode();
+            saveState();
+            showToast(`Đã thêm nhân viên ${name} (Công chuẩn ${stdDays} ngày)`);
+        }
+
+        function renderEmployeeManagementTable() {
+            const tbody = document.getElementById('employeeManagementBody');
+            if (!tbody) return;
+            const keyword = (document.getElementById('empSearchInput')?.value || '').toLowerCase().trim();
+
+            const filtered = appState.employees.filter(emp =>
+                (emp.code || '').toLowerCase().includes(keyword) ||
+                (emp.name || '').toLowerCase().includes(keyword) ||
+                (emp.role || '').toLowerCase().includes(keyword) ||
+                (emp.phone || '').toLowerCase().includes(keyword)
+            );
+
+            tbody.innerHTML = '';
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-8 text-center text-slate-400">Không tìm thấy nhân viên phù hợp.</td>
+                    </tr>
+                `;
+                return;
+            }
+
+            filtered.forEach(emp => {
+                const linkedCount = appState.deliveryLogs.filter(l => l.empId === emp.id).length;
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition';
+                tr.innerHTML = `
+                    <td class="py-3 px-3 font-bold text-blue-700 whitespace-nowrap">${emp.code || 'NV'}</td>
+                    <td class="py-3 px-3">
+                        <div class="font-bold text-slate-800">${emp.name}</div>
+                        <div class="text-xs text-slate-500">${emp.phone || 'Chưa có SĐT / ghi chú'} • <span class="text-emerald-700 font-medium">${linkedCount} chuyến đã chấm</span></div>
+                    </td>
+                    <td class="py-3 px-3">
+                        <input type="text" value="${emp.role || ''}"
+                            onchange="updateEmpTextField('${emp.id}', 'role', this.value)"
+                            class="w-44 rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </td>
+                    <td class="py-3 px-3 text-right">
+                        <input type="number" step="50000" min="0" value="${emp.baseSalary}"
+                            onchange="updateEmpField('${emp.id}', 'baseSalary', this.value)"
+                            class="w-28 text-right rounded-lg border border-slate-300 px-2 py-1 text-xs font-bold text-blue-700 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </td>
+                    <td class="py-3 px-3 text-center">
+                        <input type="number" step="0.5" min="1" max="31" value="${emp.stdDays}"
+                            onchange="updateEmpField('${emp.id}', 'stdDays', this.value)"
+                            class="w-14 text-center rounded-lg border border-slate-300 py-1 text-xs font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </td>
+                    <td class="py-3 px-3 text-center whitespace-nowrap">
+                        <button onclick="openEmployeeModal('${emp.id}')" title="Sửa chi tiết" class="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer mr-1">
+                            <i data-lucide="edit-3" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="confirmDeleteEmployee('${emp.id}')" title="Xóa nhân viên" class="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition cursor-pointer">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+            lucide.createIcons();
+        }
+
+        function updateEmpTextField(empId, field, value) {
+            const emp = appState.employees.find(e => e.id === empId);
+            if (emp) {
+                emp[field] = value.trim();
+                saveState();
+                showToast('Đã cập nhật thông tin nhân viên');
+            }
+        }
+
+        function openEmployeeModal(empId = null) {
+            const form = document.getElementById('employeeForm');
+            form.reset();
+            if (empId) {
+                const emp = appState.employees.find(e => e.id === empId);
+                if (!emp) return;
+                document.getElementById('empModalTitle').textContent = 'Cập Nhật Thông Tin Nhân Viên';
+                document.getElementById('empId').value = emp.id;
+                document.getElementById('empCode').value = emp.code || '';
+                document.getElementById('empName').value = emp.name;
+                document.getElementById('empRole').value = emp.role || '';
+                document.getElementById('empPhone').value = emp.phone || '';
+                document.getElementById('empBaseSalary').value = emp.baseSalary;
+                document.getElementById('empStdDays').value = emp.stdDays || DEFAULT_STD_DAYS;
+                document.getElementById('empActualDays').value = emp.actualDays;
+            } else {
+                const nums = appState.employees
+                    .map(e => parseInt((e.code || '').replace(/\D/g, ''), 10))
+                    .filter(n => !isNaN(n));
+                const nextNum = (nums.length > 0 ? Math.max(...nums) : appState.employees.length) + 1;
+                document.getElementById('empModalTitle').textContent = 'Thêm Nhân Viên Mới';
+                document.getElementById('empId').value = '';
+                document.getElementById('empCode').value = 'NV' + String(nextNum).padStart(3, '0');
+                document.getElementById('empStdDays').value = DEFAULT_STD_DAYS;
+                document.getElementById('empActualDays').value = DEFAULT_STD_DAYS;
+            }
+            openModal('employeeModal');
+        }
+
+        function handleSaveEmployee(e) {
+            e.preventDefault();
+            const id = document.getElementById('empId').value;
+            const code = (document.getElementById('empCode').value.trim() || 'NV').toUpperCase();
+            const name = document.getElementById('empName').value.trim();
+            const role = document.getElementById('empRole').value.trim();
+            const phone = document.getElementById('empPhone').value.trim();
+            const baseSalary = parseFloat(document.getElementById('empBaseSalary').value) || 0;
+            const stdDays = parseFloat(document.getElementById('empStdDays').value) || DEFAULT_STD_DAYS;
+            const actualDays = parseFloat(document.getElementById('empActualDays').value) || 0;
+
+            if (id) {
+                const emp = appState.employees.find(item => item.id === id);
+                if (emp) {
+                    emp.code = code;
+                    emp.name = name;
+                    emp.role = role;
+                    emp.phone = phone;
+                    emp.baseSalary = baseSalary;
+                    emp.stdDays = stdDays;
+                    emp.actualDays = actualDays;
+                    showToast(`Đã cập nhật nhân viên ${name}`);
+                }
+            } else {
+                appState.employees.push({
+                    id: 'emp_' + Date.now(),
+                    code,
+                    name,
+                    role,
+                    phone,
+                    baseSalary,
+                    stdDays,
+                    actualDays,
+                    bonus: 0,
+                    deduction: 0
+                });
+                showToast(`Đã thêm nhân viên ${name}`);
+            }
+
+            closeModal('employeeModal');
+            saveState();
+            suggestNextEmpCode();
+        }
+
+        function confirmDeleteEmployee(empId) {
+            const emp = appState.employees.find(e => e.id === empId);
+            if (!emp) return;
+            const linkedLogs = appState.deliveryLogs.filter(l => l.empId === empId);
+            const extraBox = document.getElementById('confirmExtraBox');
+            const cascadeCheckbox = document.getElementById('confirmCascadeLogs');
+            cascadeCheckbox.checked = false;
+
+            document.getElementById('confirmTitle').textContent = 'Xác Nhận Xóa Nhân Viên';
+            if (linkedLogs.length > 0) {
+                extraBox.classList.remove('hidden');
+                document.getElementById('confirmMessage').innerHTML =
+                    `Nhân viên <strong>${emp.name} (${emp.code || 'NV'})</strong> hiện có <strong>${linkedLogs.length} chuyến giao hàng</strong> đã chấm công. Vui lòng chọn cách xử lý dữ liệu liên kết trước khi xóa:`;
+            } else {
+                extraBox.classList.add('hidden');
+                document.getElementById('confirmMessage').innerHTML =
+                    `Bạn có chắc chắn muốn xóa nhân viên <strong>${emp.name} (${emp.code || 'NV'})</strong> khỏi hệ thống không?`;
+            }
+
+            const btn = document.getElementById('confirmActionBtn');
+            btn.onclick = () => {
+                if (cascadeCheckbox.checked) {
+                    appState.deliveryLogs = appState.deliveryLogs.filter(l => l.empId !== empId);
+                } else {
+                    appState.deliveryLogs.forEach(l => {
+                        if (l.empId === empId && !l.empNameSnapshot) {
+                            l.empNameSnapshot = emp.name;
+                        }
+                    });
+                }
+                appState.employees = appState.employees.filter(e => e.id !== empId);
+                closeModal('confirmModal');
+                saveState();
+                suggestNextEmpCode();
+                showToast(`Đã xóa nhân viên ${emp.name}`);
+            };
+            openModal('confirmModal');
+        }
+
+        // 9. DAILY DELIVERY ATTENDANCE LOGS (TAB 2)
+        function populateEmployeeSelects() {
+            const logSelect = document.getElementById('logEmpId');
+            const filterSelect = document.getElementById('filterLogEmp');
+            const currentFilter = filterSelect.value;
+            const currentLogEmp = logSelect.value;
+
+            logSelect.innerHTML = '';
+            filterSelect.innerHTML = '<option value="ALL">Tất cả nhân viên</option>';
+
+            appState.employees.forEach(emp => {
+                const opt1 = document.createElement('option');
+                opt1.value = emp.id;
+                opt1.textContent = `${emp.code ? emp.code + ' - ' : ''}${emp.name}`;
+                logSelect.appendChild(opt1);
+
+                const opt2 = document.createElement('option');
+                opt2.value = emp.id;
+                opt2.textContent = `${emp.code ? emp.code + ' - ' : ''}${emp.name}`;
+                filterSelect.appendChild(opt2);
+            });
+
+            if (currentLogEmp && [...logSelect.options].some(o => o.value === currentLogEmp)) {
+                logSelect.value = currentLogEmp;
+            }
+            if (currentFilter && [...filterSelect.options].some(o => o.value === currentFilter)) {
+                filterSelect.value = currentFilter;
+            }
+        }
+
+        function filterRateDropdown() {
+            const keyword = document.getElementById('rateQuickSearch').value.toLowerCase().trim();
+            const select = document.getElementById('logRateId');
+            const prevSelected = select.value;
+            select.innerHTML = '';
+
+            const filtered = appState.rates.filter(r =>
+                r.category.toLowerCase().includes(keyword) ||
+                r.variant.toLowerCase().includes(keyword) ||
+                (r.note && r.note.toLowerCase().includes(keyword)) ||
+                String(r.groupNo).includes(keyword)
+            ).sort((a, b) => a.groupNo - b.groupNo);
+
+            if (filtered.length === 0) {
+                const opt = document.createElement('option');
+                opt.value = '';
+                opt.textContent = '-- Không tìm thấy hạng mục phù hợp --';
+                select.appendChild(opt);
+            } else {
+                filtered.forEach(r => {
+                    const opt = document.createElement('option');
+                    opt.value = r.id;
+                    opt.textContent = `[Nhóm ${r.groupNo}] ${r.category} — ${r.variant} (Gần: ${formatNumber(r.nearPrice)}đ | Xa: ${formatNumber(r.farPrice)}đ)`;
+                    select.appendChild(opt);
+                });
+                if (prevSelected && filtered.some(r => r.id === prevSelected)) {
+                    select.value = prevSelected;
+                }
+            }
+            updateFormPreview();
+        }
+
+        function getSelectedRouteType() {
+            return document.getElementById('routeFar')?.checked ? 'FAR' : 'NEAR';
+        }
+
+        function updateFormPreview() {
+            const rateId = document.getElementById('logRateId').value;
+            const qty = Math.max(1, parseInt(document.getElementById('logQty').value, 10) || 1);
+            const isHard = document.getElementById('logHardRoad').checked;
+            const routeType = getSelectedRouteType();
+
+            const rate = appState.rates.find(r => r.id === rateId);
+            if (!rate) {
+                document.getElementById('nearPriceHint').textContent = 'Giá chuẩn';
+                document.getElementById('farPriceHint').textContent = 'Theo bảng giá xa';
+                document.getElementById('previewUnitPrice').textContent = '0 ₫';
+                document.getElementById('previewTotalPrice').textContent = '0 ₫';
+                document.getElementById('previewHardBadge').classList.add('hidden');
+                return;
+            }
+
+            document.getElementById('nearPriceHint').textContent = formatVND(rate.nearPrice);
+            document.getElementById('farPriceHint').textContent = formatVND(rate.farPrice);
+
+            const baseUnit = routeType === 'FAR' ? rate.farPrice : rate.nearPrice;
+            const multiplier = isHard ? 2 : 1;
+            const effectiveUnit = baseUnit * multiplier;
+            const total = effectiveUnit * qty;
+
+            document.getElementById('previewUnitPrice').textContent = formatVND(effectiveUnit);
+            document.getElementById('previewTotalPrice').textContent = formatVND(total);
+            document.getElementById('previewRouteBadge').textContent = `Tuyến: ${routeType === 'FAR' ? 'Giao xa' : 'Giao gần'}`;
+
+            const hardBadge = document.getElementById('previewHardBadge');
+            if (isHard) {
+                hardBadge.classList.remove('hidden');
+            } else {
+                hardBadge.classList.add('hidden');
+            }
+        }
+
+        function syncLogDateToFilter() {
+            const dateVal = document.getElementById('logDate').value;
+            if (dateVal && dateVal.length >= 7) {
+                const logMonth = dateVal.slice(0, 7);
+                if (logMonth !== appState.month) {
+                    appState.month = logMonth;
+                    document.getElementById('payrollMonth').value = logMonth;
+                    renderKPIs();
+                    renderPayrollTable();
+                }
+            }
+        }
+
+        function resetDeliveryForm() {
+            document.getElementById('editingLogId').value = '';
+            document.getElementById('deliveryFormTitle').textContent = 'Chấm Công Chuyến Đi Hàng Ngày';
+            document.getElementById('submitLogBtn').innerHTML = '<i data-lucide="check-circle-2" class="w-5 h-5"></i><span>Lưu Chuyến Đi & Đồng Bộ Lương</span>';
+            document.getElementById('cancelEditLogBtn').classList.add('hidden');
+            document.getElementById('logDate').value = new Date().toISOString().slice(0, 10);
+            document.getElementById('routeNear').checked = true;
+            document.getElementById('logQty').value = 1;
+            document.getElementById('logHardRoad').checked = false;
+            document.getElementById('logNote').value = '';
+            updateFormPreview();
+            lucide.createIcons();
+        }
+
+        function editDeliveryLog(logId) {
+            const log = appState.deliveryLogs.find(l => l.id === logId);
+            if (!log) return;
+
+            switchTab('delivery');
+            document.getElementById('editingLogId').value = log.id;
+            document.getElementById('deliveryFormTitle').textContent = 'Chỉnh Sửa Chuyến Đi Đã Chấm Công';
+            document.getElementById('submitLogBtn').innerHTML = '<i data-lucide="save" class="w-5 h-5"></i><span>Cập Nhật Chuyến Đi</span>';
+            document.getElementById('cancelEditLogBtn').classList.remove('hidden');
+
+            document.getElementById('logDate').value = log.date;
+            if (log.empId && [...document.getElementById('logEmpId').options].some(o => o.value === log.empId)) {
+                document.getElementById('logEmpId').value = log.empId;
+            }
+            document.getElementById('rateQuickSearch').value = '';
+            filterRateDropdown();
+            if ([...document.getElementById('logRateId').options].some(o => o.value === log.rateId)) {
+                document.getElementById('logRateId').value = log.rateId;
+            }
+            if (log.routeType === 'FAR') {
+                document.getElementById('routeFar').checked = true;
+            } else {
+                document.getElementById('routeNear').checked = true;
+            }
+            document.getElementById('logQty').value = log.qty || 1;
+            document.getElementById('logHardRoad').checked = !!log.isHardRoad;
+            document.getElementById('logNote').value = log.note || '';
+            updateFormPreview();
+            lucide.createIcons();
+        }
+
+        function handleSaveDeliveryLog(e) {
+            e.preventDefault();
+            const editingId = document.getElementById('editingLogId').value;
+            const empId = document.getElementById('logEmpId').value;
+            const date = document.getElementById('logDate').value;
+            const rateId = document.getElementById('logRateId').value;
+            const routeType = getSelectedRouteType();
+            const qty = Math.max(1, parseInt(document.getElementById('logQty').value, 10) || 1);
+            const isHardRoad = document.getElementById('logHardRoad').checked;
+            const note = document.getElementById('logNote').value.trim();
+
+            if (!empId || !rateId || !date) {
+                showToast('Vui lòng chọn ngày, nhân viên và danh mục phụ cấp', 'error');
+                return;
+            }
+
+            const emp = appState.employees.find(item => item.id === empId);
+            const rate = appState.rates.find(r => r.id === rateId);
+            const baseUnit = rate ? (routeType === 'FAR' ? rate.farPrice : rate.nearPrice) : 0;
+            const multiplier = isHardRoad ? 2 : 1;
+            const total = baseUnit * multiplier * qty;
+            const logMonth = date.slice(0, 7);
+
+            if (editingId) {
+                const idx = appState.deliveryLogs.findIndex(l => l.id === editingId);
+                if (idx !== -1) {
+                    appState.deliveryLogs[idx] = {
+                        ...appState.deliveryLogs[idx],
+                        month: logMonth,
+                        empId,
+                        empNameSnapshot: emp ? emp.name : appState.deliveryLogs[idx].empNameSnapshot,
+                        date,
+                        rateId,
+                        routeType,
+                        qty,
+                        isHardRoad,
+                        unitPrice: baseUnit,
+                        total,
+                        note
+                    };
+                    showToast(`Đã cập nhật chuyến đi (${formatVND(total)})!`);
+                }
+                resetDeliveryForm();
+            } else {
+                appState.deliveryLogs.unshift({
+                    id: 'log_' + Date.now(),
+                    month: logMonth,
+                    empId,
+                    empNameSnapshot: emp ? emp.name : 'Nhân viên',
+                    date,
+                    rateId,
+                    routeType,
+                    qty,
+                    isHardRoad,
+                    unitPrice: baseUnit,
+                    total,
+                    note
+                });
+                document.getElementById('logQty').value = 1;
+                document.getElementById('logHardRoad').checked = false;
+                document.getElementById('logNote').value = '';
+                updateFormPreview();
+                showToast(`Đã chấm công chuyến đi +${formatVND(total)}!`);
+            }
+
+            appState.month = logMonth;
+            saveState();
+        }
+
+        function resetDeliveryFilters() {
+            document.getElementById('filterLogDate').value = '';
+            document.getElementById('filterLogEmp').value = 'ALL';
+            if (document.getElementById('filterLogRoute')) {
+                document.getElementById('filterLogRoute').value = 'ALL';
+            }
+            document.getElementById('filterLogKeyword').value = '';
+            renderDeliveryLogs();
+        }
+
+        function renderDeliveryLogs() {
+            const tbody = document.getElementById('deliveryLogsBody');
+            const filterDate = document.getElementById('filterLogDate')?.value || '';
+            const filterEmp = document.getElementById('filterLogEmp')?.value || 'ALL';
+            const filterRoute = document.getElementById('filterLogRoute')?.value || 'ALL';
+            const keyword = (document.getElementById('filterLogKeyword')?.value || '').toLowerCase().trim();
+
+            let logs = getCurrentMonthLogs();
+
+            if (filterDate) {
+                logs = logs.filter(l => l.date === filterDate);
+            }
+            if (filterEmp !== 'ALL') {
+                logs = logs.filter(l => l.empId === filterEmp);
+            }
+            if (filterRoute !== 'ALL') {
+                logs = logs.filter(l => (l.routeType || 'NEAR') === filterRoute);
+            }
+            if (keyword) {
+                logs = logs.filter(l => {
+                    const emp = appState.employees.find(e => e.id === l.empId);
+                    const rate = appState.rates.find(r => r.id === l.rateId);
+                    const empName = (emp ? emp.name : (l.empNameSnapshot || '')).toLowerCase();
+                    const itemTitle = (rate ? `${rate.category} ${rate.variant}` : '').toLowerCase();
+                    const noteText = (l.note || '').toLowerCase();
+                    return empName.includes(keyword) || itemTitle.includes(keyword) || noteText.includes(keyword);
+                });
+            }
+
+            const totalTrips = logs.length;
+            const totalQty = logs.reduce((s, l) => s + (parseInt(l.qty, 10) || 0), 0);
+            const totalAmount = logs.reduce((s, l) => s + (parseFloat(l.total) || 0), 0);
+            if (document.getElementById('dailyStatTrips')) {
+                document.getElementById('dailyStatTrips').textContent = `${totalTrips} chuyến`;
+                document.getElementById('dailyStatQty').textContent = `${totalQty} SP`;
+                document.getElementById('dailyStatAmount').textContent = formatVND(totalAmount);
+            }
+
+            tbody.innerHTML = '';
+
+            if (logs.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-10 text-center text-slate-400">
+                            Không có chuyến giao hàng nào khớp với bộ lọc hiện tại.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            logs.forEach(log => {
+                const emp = appState.employees.find(e => e.id === log.empId);
+                const rate = appState.rates.find(r => r.id === log.rateId);
+                const empName = emp ? emp.name : (log.empNameSnapshot || 'Nhân viên cũ');
+                const itemTitle = rate ? `[Nhóm ${rate.groupNo}] ${rate.category} - ${rate.variant}` : 'Hạng mục phụ cấp';
+                const routeBadge = log.routeType === 'FAR'
+                    ? '<span class="bg-indigo-100 text-indigo-800 text-[10px] font-bold px-1.5 py-0.5 rounded">Giao xa</span>'
+                    : '<span class="bg-sky-100 text-sky-800 text-[10px] font-bold px-1.5 py-0.5 rounded">Giao gần</span>';
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition';
+                tr.innerHTML = `
+                    <td class="py-3 px-3 text-xs text-slate-600 font-medium whitespace-nowrap">${log.date}</td>
+                    <td class="py-3 px-3 font-semibold text-slate-800 whitespace-nowrap">${empName}</td>
+                    <td class="py-3 px-3">
+                        <div class="font-medium text-slate-800 text-xs sm:text-sm">${itemTitle}</div>
+                        <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                            ${routeBadge}
+                            ${log.isHardRoad ? '<span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.5 rounded">Đường khó x2</span>' : ''}
+                            ${log.note ? `<span class="text-xs text-slate-500 italic">${log.note}</span>` : ''}
+                        </div>
+                    </td>
+                    <td class="py-3 px-2 text-center font-bold text-slate-700">${log.qty}</td>
+                    <td class="py-3 px-3 text-right font-bold text-emerald-600 whitespace-nowrap">+${formatNumber(log.total)}</td>
+                    <td class="py-3 px-2 text-center whitespace-nowrap">
+                        <button onclick="editDeliveryLog('${log.id}')" title="Sửa chuyến đi" class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition cursor-pointer">
+                            <i data-lucide="edit-3" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="deleteDeliveryLog('${log.id}')" title="Xóa chuyến đi" class="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition cursor-pointer">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+            lucide.createIcons();
+        }
+
+        function deleteDeliveryLog(logId) {
+            appState.deliveryLogs = appState.deliveryLogs.filter(l => l.id !== logId);
+            if (document.getElementById('editingLogId').value === logId) {
+                resetDeliveryForm();
+            }
+            saveState();
+            showToast('Đã xóa chuyến đi');
+        }
+
+        function viewEmployeeLogs(empId) {
+            switchTab('delivery');
+            document.getElementById('filterLogEmp').value = empId;
+            renderDeliveryLogs();
+        }
+
+        // 10. RATE CATALOG (TAB 4 - 31 NHÓM CHUẨN)
+        function renderRateCatalogTable() {
+            const tbody = document.getElementById('rateCatalogBody');
+            const keyword = (document.getElementById('tableRateSearch')?.value || '').toLowerCase().trim();
+
+            const filtered = appState.rates.filter(r =>
+                r.category.toLowerCase().includes(keyword) ||
+                r.variant.toLowerCase().includes(keyword) ||
+                (r.note && r.note.toLowerCase().includes(keyword)) ||
+                String(r.groupNo).includes(keyword)
+            ).sort((a, b) => a.groupNo - b.groupNo);
+
+            tbody.innerHTML = '';
+
+            filtered.forEach(rate => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition';
+                tr.innerHTML = `
+                    <td class="py-3 px-4 text-center font-bold text-slate-400">${rate.groupNo}</td>
+                    <td class="py-3 px-4 font-bold text-slate-800">${rate.category}</td>
+                    <td class="py-3 px-4 text-slate-700">${rate.variant}</td>
+                    <td class="py-3 px-4 text-right font-bold text-emerald-700">${formatVND(rate.nearPrice)}</td>
+                    <td class="py-3 px-4 text-right font-bold text-indigo-700">${formatVND(rate.farPrice)}</td>
+                    <td class="py-3 px-4 text-right font-semibold text-amber-700">${formatNumber(rate.nearPrice * 2)} / ${formatNumber(rate.farPrice * 2)} ₫</td>
+                    <td class="py-3 px-4 text-center text-xs text-slate-500">${rate.note || '—'}</td>
+                    <td class="py-3 px-4 text-center">
+                        <div class="flex items-center justify-center gap-1">
+                            <button onclick="openRateModal('${rate.id}')" title="Sửa đơn giá" class="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer">
+                                <i data-lucide="edit-3" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="deleteRate('${rate.id}')" title="Xóa đơn giá" class="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition cursor-pointer">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+            lucide.createIcons();
+        }
+
+        function openRateModal(rateId = null) {
+            const form = document.getElementById('rateForm');
+            form.reset();
+            if (rateId) {
+                const rate = appState.rates.find(r => r.id === rateId);
+                if (!rate) return;
+                document.getElementById('rateModalTitle').textContent = 'Chỉnh Sửa Đơn Giá Phụ Cấp';
+                document.getElementById('rateId').value = rate.id;
+                document.getElementById('rateGroupNo').value = rate.groupNo;
+                document.getElementById('rateCategory').value = rate.category;
+                document.getElementById('rateVariant').value = rate.variant;
+                document.getElementById('rateNearPrice').value = rate.nearPrice;
+                document.getElementById('rateFarPrice').value = rate.farPrice;
+                document.getElementById('rateNote').value = rate.note || '';
+            } else {
+                document.getElementById('rateModalTitle').textContent = 'Thêm Mục Đơn Giá Phụ Cấp Mới';
+                document.getElementById('rateId').value = '';
+                document.getElementById('rateGroupNo').value = 32;
+            }
+            openModal('rateModal');
+        }
+
+        function handleSaveRate(e) {
+            e.preventDefault();
+            const id = document.getElementById('rateId').value;
+            const groupNo = parseInt(document.getElementById('rateGroupNo').value, 10) || 1;
+            const category = document.getElementById('rateCategory').value.trim();
+            const variant = document.getElementById('rateVariant').value.trim();
+            const nearPrice = parseFloat(document.getElementById('rateNearPrice').value) || 0;
+            const farPrice = parseFloat(document.getElementById('rateFarPrice').value) || 0;
+            const note = document.getElementById('rateNote').value.trim();
+
+            if (id) {
+                const rate = appState.rates.find(r => r.id === id);
+                if (rate) {
+                    rate.groupNo = groupNo;
+                    rate.category = category;
+                    rate.variant = variant;
+                    rate.nearPrice = nearPrice;
+                    rate.farPrice = farPrice;
+                    rate.note = note;
+                    showToast('Đã cập nhật đơn giá phụ cấp');
+                }
+            } else {
+                appState.rates.push({
+                    id: 'r_custom_' + Date.now(),
+                    groupNo,
+                    category,
+                    variant,
+                    nearPrice,
+                    farPrice,
+                    note
+                });
+                showToast('Đã thêm hạng mục phụ cấp mới');
+            }
+
+            closeModal('rateModal');
+            saveState();
+        }
+
+        function deleteRate(rateId) {
+            appState.rates = appState.rates.filter(r => r.id !== rateId);
+            saveState();
+            showToast('Đã xóa hạng mục khỏi bảng giá');
+        }
+
+        function confirmRestoreDefaultRates() {
+            document.getElementById('confirmExtraBox').classList.add('hidden');
+            document.getElementById('confirmTitle').textContent = 'Khôi Phục Bảng Giá Gốc 31 Nhóm';
+            document.getElementById('confirmMessage').textContent = 'Bảng đơn giá hiện tại sẽ được thay thế bằng 31 nhóm phụ cấp chuẩn ban đầu. Danh sách nhân viên và chuyến đi vẫn được giữ nguyên.';
+            const btn = document.getElementById('confirmActionBtn');
+            btn.onclick = () => {
+                appState.rates = JSON.parse(JSON.stringify(DEFAULT_RATES));
+                closeModal('confirmModal');
+                saveState();
+                showToast('Đã khôi phục bảng đơn giá gốc 31 nhóm');
+            };
+            openModal('confirmModal');
+        }
+
+        // 11. PAYSLIP MODAL & PRINT
+        function openPayslipModal(empId) {
+            const emp = appState.employees.find(e => e.id === empId);
+            if (!emp) return;
+            currentPayslipEmpId = empId;
+
+            const calc = calculateEmployeeSalary(emp, 'MONTH');
+            document.getElementById('psMonth').textContent = appState.month;
+            document.getElementById('psCreatedDate').textContent = new Date().toLocaleDateString('vi-VN');
+            document.getElementById('psEmpName').textContent = `${emp.code ? emp.code + ' - ' : ''}${emp.name}`;
+            document.getElementById('psEmpRole').textContent = `${emp.role || 'Nhân viên'} ${emp.phone ? '• ' + emp.phone : ''}`;
+            document.getElementById('psDays').textContent = `${emp.actualDays} / ${emp.stdDays} ngày công`;
+
+            document.getElementById('psBaseFormula').textContent = `${formatNumber(emp.baseSalary)} ÷ ${emp.stdDays} × ${emp.actualDays} công`;
+            document.getElementById('psBaseAmount').textContent = formatVND(calc.actualBaseSalary);
+
+            document.getElementById('psAllowanceCount').textContent = `Tổng ${calc.tripCount} chuyến (${calc.productQty} SP giao/lắp)`;
+            document.getElementById('psAllowanceAmount').textContent = `+ ${formatVND(calc.totalAllowance)}`;
+
+            document.getElementById('psBonusAmount').textContent = `+ ${formatVND(emp.bonus || 0)}`;
+            document.getElementById('psDeductionAmount').textContent = `- ${formatVND(emp.deduction || 0)}`;
+            document.getElementById('psNetTotal').textContent = formatVND(calc.netSalary);
+
+            const detailsContainer = document.getElementById('psDeliveryDetails');
+            if (calc.logs.length === 0) {
+                detailsContainer.innerHTML = `<p class="text-slate-400 italic py-2">Không phát sinh chuyến giao hàng / lắp đặt nào trong kỳ.</p>`;
+            } else {
+                let html = `
+                    <table class="w-full border border-slate-200 text-xs">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-slate-600">
+                                <th class="py-1.5 px-2 text-left">Ngày</th>
+                                <th class="py-1.5 px-2 text-left">Sản phẩm / Tuyến / Ghi chú</th>
+                                <th class="py-1.5 px-2 text-center">SL</th>
+                                <th class="py-1.5 px-2 text-right">Thành tiền</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200">
+                `;
+                calc.logs.forEach(l => {
+                    const rate = appState.rates.find(r => r.id === l.rateId);
+                    const name = rate ? `[Nhóm ${rate.groupNo}] ${rate.category} (${rate.variant})` : 'Phụ cấp giao hàng';
+                    const routeLabel = l.routeType === 'FAR' ? 'Giao xa' : 'Giao gần';
+                    html += `
+                        <tr>
+                            <td class="py-1.5 px-2 whitespace-nowrap">${l.date}</td>
+                            <td class="py-1.5 px-2">
+                                ${name} • <strong>[${routeLabel}]</strong>
+                                ${l.isHardRoad ? '<strong class="text-amber-700">[Đường khó x2]</strong>' : ''}
+                                ${l.note ? `<span class="text-slate-500"> - ${l.note}</span>` : ''}
+                            </td>
+                            <td class="py-1.5 px-2 text-center">${l.qty}</td>
+                            <td class="py-1.5 px-2 text-right font-semibold">${formatNumber(l.total)}</td>
+                        </tr>
+                    `;
+                });
+                html += `</tbody></table>`;
+                detailsContainer.innerHTML = html;
+            }
+
+            openModal('payslipModal');
+        }
+
+        // 12. EXPORT TO CSV (EXCEL UTF-8 BOM) & JSON BACKUP/RESTORE
+        function exportSingleEmployeeCSV() {
+            const emp = appState.employees.find(e => e.id === currentPayslipEmpId);
+            if (!emp) {
+                showToast('Không tìm thấy thông tin nhân viên để xuất CSV', 'error');
+                return;
+            }
+            const calc = calculateEmployeeSalary(emp, 'MONTH');
+            const headers = [
+                'Kỳ Lương',
+                'Mã NV',
+                'Họ và Tên',
+                'Chức Vụ',
+                'Lương Cứng Tháng (VNĐ)',
+                'Công Chuẩn',
+                'Công Thực Tế',
+                'Lương Theo Công (VNĐ)',
+                'Số Chuyến Giao/Lắp',
+                'Tổng Phụ Cấp Giao Hàng (VNĐ)',
+                'Thưởng / Tăng Ca (VNĐ)',
+                'Tạm Ứng / Khấu Trừ (VNĐ)',
+                'Thực Lĩnh (VNĐ)'
+            ];
+            const row = [
+                `"${appState.month}"`,
+                `"${emp.code || ''}"`,
+                `"${emp.name}"`,
+                `"${emp.role || ''}"`,
+                emp.baseSalary,
+                emp.stdDays,
+                emp.actualDays,
+                calc.actualBaseSalary,
+                calc.tripCount,
+                calc.totalAllowance,
+                emp.bonus || 0,
+                emp.deduction || 0,
+                calc.netSalary
+            ].join(',');
+
+            const csvContent = '\uFEFF' + [headers.join(','), row].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `buildMONEY4ABEL_Phieu_Luong_${emp.code || emp.id}_${appState.month}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast(`Đã xuất CSV phiếu lương của ${emp.name}!`);
+        }
+
+        function exportToCSV() {
+            if (appState.employees.length === 0) {
+                showToast('Không có dữ liệu nhân viên để xuất CSV', 'error');
+                return;
+            }
+
+            const scope = document.getElementById('payrollScopeFilter')?.value || 'MONTH';
+            const headers = [
+                'STT',
+                'Mã NV',
+                'Họ và Tên',
+                'Chức Vụ',
+                'Lương Cứng Tháng (VNĐ)',
+                'Công Chuẩn',
+                'Công Thực Tế',
+                'Lương Theo Công (VNĐ)',
+                'Số Chuyến Giao/Lắp',
+                'Tổng Phụ Cấp Giao Hàng (VNĐ)',
+                'Thưởng / Tăng Ca (VNĐ)',
+                'Tạm Ứng / Khấu Trừ (VNĐ)',
+                'Thực Lĩnh (VNĐ)'
+            ];
+
+            const rows = appState.employees.map((emp, index) => {
+                const calc = calculateEmployeeSalary(emp, scope);
+                return [
+                    index + 1,
+                    `"${emp.code || ''}"`,
+                    `"${emp.name}"`,
+                    `"${emp.role || ''}"`,
+                    emp.baseSalary,
+                    emp.stdDays,
+                    emp.actualDays,
+                    calc.actualBaseSalary,
+                    calc.tripCount,
+                    calc.totalAllowance,
+                    emp.bonus || 0,
+                    emp.deduction || 0,
+                    calc.netSalary
+                ].join(',');
+            });
+
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `buildMONEY4ABEL_Bang_Luong_${appState.month}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('Đã xuất file CSV buildMONEY4ABEL thành công!');
+        }
+
+        function exportBackupJSON() {
+            const payload = {
+                brand: 'buildMONEY4ABEL',
+                exportedAt: new Date().toISOString(),
+                data: appState
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `buildMONEY4ABEL_Backup_${new Date().toISOString().slice(0, 10)}.json`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast('Đã tải file sao lưu JSON thành công!');
+        }
+
+        function triggerRestoreJSON() {
+            document.getElementById('restoreJsonInput').click();
+        }
+
+        function handleRestoreJSON(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    const restoredData = parsed.data || parsed;
+                    if (!Array.isArray(restoredData.employees) || !Array.isArray(restoredData.rates)) {
+                        showToast('File JSON không đúng cấu trúc dữ liệu buildMONEY4ABEL', 'error');
+                        return;
+                    }
+                    appState = {
+                        month: restoredData.month || new Date().toISOString().slice(0, 7),
+                        employees: normalizeEmployees(restoredData.employees),
+                        rates: normalizeRates(restoredData.rates),
+                        deliveryLogs: Array.isArray(restoredData.deliveryLogs) ? restoredData.deliveryLogs : []
+                    };
+                    saveState();
+                    suggestNextEmpCode();
+                    showToast('Đã khôi phục dữ liệu từ file JSON thành công!');
+                } catch (err) {
+                    showToast('Không thể đọc file JSON. Vui lòng kiểm tra lại file.', 'error');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // 13. RESET DEMO DATA
+        function openResetConfirmModal() {
+            document.getElementById('confirmExtraBox').classList.add('hidden');
+            document.getElementById('confirmTitle').textContent = 'Khôi Phục Dữ Liệu Mẫu';
+            document.getElementById('confirmMessage').textContent = 'Thao tác này sẽ đặt lại danh sách nhân viên, lịch sử chuyến đi mẫu và 31 nhóm đơn giá phụ cấp về trạng thái ban đầu. Bạn có muốn tiếp tục?';
+            const btn = document.getElementById('confirmActionBtn');
+            btn.onclick = () => {
+                initDefaultState();
+                closeModal('confirmModal');
+                showToast('Đã khôi phục dữ liệu mẫu buildMONEY4ABEL');
+            };
+            openModal('confirmModal');
+        }
+
+        // 14. INITIALIZATION
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            document.getElementById('logDate').value = new Date().toISOString().slice(0, 10);
+            suggestNextEmpCode();
+
+            document.getElementById('payrollMonth').addEventListener('change', (e) => {
+                if (e.target.value) {
+                    appState.month = e.target.value;
+                    saveState();
+                    showToast(`Đã chuyển sang kỳ lương ${appState.month}`);
+                }
+            });
+
+            renderAll();
+        });
+    </script>
+</body>
+</html>
